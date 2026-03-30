@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { patchCssRuntime } from "../../../scripts/panda-tailwind-postprocess.mjs";
+
+const runtimeImport =
+	"import { toTailwindRuntimeClassName } from '../panda-tailwind-bridge.mjs';";
+const originalCssRuntime = `import { createCss, createMergeCss, hypenateProperty, withoutSpace } from '../helpers.mjs';
+import { sortConditions, finalizeConditions } from './conditions.mjs';
+
+const context = {
+  utility: {
+    transform: (prop, value) => {
+      const key = resolveShorthand(prop)
+      const propKey = classNameByProp.get(key) || hypenateProperty(key)
+      return { className: \`\${propKey}_\${withoutSpace(value)}\` }
+    },
+  },
+}
+`;
+
+// TODO: Remove after PandaCSS migration complete. Tests the Panda→Tailwind CSS runtime
+// patching script — no longer needed once Panda codegen is removed.
+describe.skip("patchCssRuntime", () => {
+	it("patches the generated css runtime with the Tailwind class fallback hook", () => {
+		const patched = patchCssRuntime(originalCssRuntime);
+
+		expect(patched).toContain(
+			runtimeImport,
+		);
+		expect(patched).toContain(
+			"const className = toTailwindRuntimeClassName({ key, prop, propKey, value })",
+		);
+		expect(patched).toMatch(
+			/return \{ className: className \?\? `\$\{propKey\}_\$\{withoutSpace\(value\)\}` \}/,
+		);
+	});
+
+	it("is idempotent when rerun on an already patched runtime", () => {
+		const patched = patchCssRuntime(originalCssRuntime);
+
+		expect(patchCssRuntime(patched)).toBe(patched);
+	});
+
+	it("normalizes duplicate runtime imports down to one canonical import", () => {
+		const duplicatedImportRuntime = patchCssRuntime(originalCssRuntime).replace(
+			runtimeImport,
+			`${runtimeImport}\nimport { toTailwindRuntimeClassName } from 'panda-tailwind/runtime'`,
+		);
+
+		expect(patchCssRuntime(duplicatedImportRuntime)).toBe(
+			patchCssRuntime(originalCssRuntime),
+		);
+	});
+
+	it("rejects unexpected runtime layouts instead of silently no-oping", () => {
+		expect(() =>
+			patchCssRuntime(`import { sortConditions, finalizeConditions } from './conditions.mjs';
+const context = { utility: { transform: () => ({ className: 'custom' }) } };
+`),
+		).toThrow(/expected 1 match, found 0/);
+	});
+});

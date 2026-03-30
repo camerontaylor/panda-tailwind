@@ -1,0 +1,109 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { patchStylesheet } from "../../../scripts/panda-tailwind-postprocess.mjs";
+
+// TODO: Remove after PandaCSS migration complete. Tests the Panda→Tailwind stylesheet
+// postprocess script which patches generated Panda CSS — no longer needed.
+describe.skip("patchStylesheet", () => {
+	it("preserves the dotted-token compatibility shim", () => {
+		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+		const input = `
+  .button--variant_default {
+    color: primary.foreground;
+}
+
+  .hover\\:bd_blue\\.500:is(:hover, [data-hover]) {
+    border: blue.500;
+}
+`;
+
+		expect(patchStylesheet(input)).toBe(`
+  .button--variant_default {
+    color: var(--colors-primary-foreground);
+}
+
+  .hover\\:bd_blue\\.500:is(:hover, [data-hover]) {
+    border: var(--colors-blue-500);
+}
+`);
+		expect(consoleError).toHaveBeenCalledTimes(2);
+		expect(consoleError.mock.calls[0]?.[0]).toContain(
+			"color: primary.foreground;",
+		);
+		expect(consoleError.mock.calls[0]?.[0]).toContain(
+			"color: var(--colors-primary-foreground);",
+		);
+		expect(consoleError.mock.calls[1]?.[0]).toContain("border: blue.500;");
+		expect(consoleError.mock.calls[1]?.[0]).toContain(
+			"border: var(--colors-blue-500);",
+		);
+		consoleError.mockRestore();
+	});
+
+	it("removes css-modules global wrappers from emitted selectors", () => {
+		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+		const input = `
+  .\\[\\&_\\:global\\(span\\.input\\)\\]\\:h-24px :global(span.input) {
+    height: 24px;
+}
+`;
+
+		expect(patchStylesheet(input)).toBe(`
+  .\\[\\&_\\:global\\(span\\.input\\)\\]\\:h-24px span.input {
+    height: 24px;
+}
+`);
+		expect(consoleError).toHaveBeenCalledTimes(1);
+		expect(consoleError.mock.calls[0]?.[0]).toContain(":global(span.input)");
+		expect(consoleError.mock.calls[0]?.[0]).toContain("span.input");
+		consoleError.mockRestore();
+	});
+
+	it("rewrites content selectors that biome cannot parse", () => {
+		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+		const input = `
+  .before\\:content_\\"\\u2022\\"::before {
+    content: "\\u2022";
+}
+`;
+
+		expect(patchStylesheet(input)).toBe(`
+  [class~='before:content_"\\u2022"']::before {
+    content: "\\u2022";
+}
+`);
+		expect(consoleError).toHaveBeenCalledTimes(1);
+		expect(consoleError.mock.calls[0]?.[0]).toContain(
+			'.before\\:content_\\"\\u2022\\"::before {',
+		);
+		expect(consoleError.mock.calls[0]?.[0]).toContain(
+			`[class~='before:content_"\\u2022"']::before {`,
+		);
+		consoleError.mockRestore();
+	});
+
+	it("drops malformed duplicate keyframe blocks emitted as utility selectors", () => {
+		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+		const input = `
+  @keyframes fadeIn {
+    .\\[\\@keyframes_fadeIn\\]\\:opacity-0 {
+      opacity: 0;
+}
+}
+
+  .next-rule {
+    opacity: 1;
+}
+`;
+
+		expect(patchStylesheet(input)).toBe(`
+  .next-rule {
+    opacity: 1;
+}
+`);
+		expect(consoleError).toHaveBeenCalledTimes(1);
+		expect(consoleError.mock.calls[0]?.[0]).toContain("@keyframes fadeIn");
+		expect(consoleError.mock.calls[0]?.[0]).toContain("/* removed */");
+		consoleError.mockRestore();
+	});
+});

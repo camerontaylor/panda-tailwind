@@ -1,0 +1,52 @@
+import { readFile } from 'node:fs/promises';
+import { describe, expect, it } from 'vitest';
+
+const { css } = await import('../../../styled-system/css/index.mjs');
+const stylesheet = await readFile(new URL('../../../styled-system/styles.css', import.meta.url), 'utf8');
+
+function escapeSelector(className: string): string {
+  return `.${className.replace(/([!"#$%&'()*+,./:;<=>?@[\\\]^`{|}~])/g, '\\$1')}`;
+}
+
+function expectClassesInStylesheet(classNames: string): void {
+  for (const className of classNames.split(/\s+/).filter(Boolean)) {
+    expect(stylesheet).toContain(escapeSelector(className));
+  }
+}
+
+// TODO: Remove after PandaCSS migration complete. These tests verify the styled-system
+// generated CSS matches runtime classes — no longer relevant once PandaCSS is removed.
+describe.skip('generated stylesheet stays in sync with runtime classes', () => {
+  it('covers the extracted appointment print flex row pattern', () => {
+    expectClassesInStylesheet(css({ alignItems: 'center', display: 'flex', gap: '3' }));
+  });
+
+  it('covers extracted print toolbar spacing utilities', () => {
+    expectClassesInStylesheet(css({ display: 'flex', padding: '4' }));
+  });
+
+  it('covers extracted border reset utilities', () => {
+    expectClassesInStylesheet(css({ border: 'none' }));
+  });
+
+  it('covers extracted toc navigation alignment utilities', () => {
+    expectClassesInStylesheet(css({ display: 'flex', justifyContent: 'flex-end' }));
+  });
+
+  it('covers extracted multi-value arbitrary spacing utilities', () => {
+    expectClassesInStylesheet(css({ margin: '[0 auto]', padding: '[28px 20px 16px]' }));
+  });
+
+  it('covers extracted arbitrary shadow and transition utilities', () => {
+    expectClassesInStylesheet(
+      css({
+        _focus: { boxShadow: '[0 0 0 3px rgba(13,113,139,.1)]' },
+        transition: '[border-color 0.15s, box-shadow 0.15s]',
+      }),
+    );
+  });
+
+  it('covers extracted rgba background utilities', () => {
+    expectClassesInStylesheet(css({ background: 'rgba(255, 255, 255, 0.12)' }));
+  });
+});

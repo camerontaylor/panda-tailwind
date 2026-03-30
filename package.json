@@ -1,0 +1,31 @@
+{
+  "name": "panda-tailwind",
+  "version": "0.1.0",
+  "description": "Panda CSS plugin that generates Tailwind-compatible atomic class names",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./runtime": {
+      "types": "./runtime.d.ts",
+      "default": "./runtime.mjs"
+    }
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "css-tree": "^3.2.1",
+    "known-css-properties": "^0.37.0"
+  },
+  "devDependencies": {
+    "@pandacss/types": "^1.9.1",
+    "@types/node": "^25",
+    "tailwind-merge": "^3.5.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.1.0"
+  }
+}
